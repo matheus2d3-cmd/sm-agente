@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S.M. — Agente de Chamados</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --az: #1F3864;
+    --az-med: #2E75B6;
+    --az-cl: #D6E4F0;
+    --az-pal: #EBF3FB;
+    --branco: #FFFFFF;
+    --borda: #B8CCE4;
+    --cinza: #EBEBEB;
+    --cinza-tx: #808080;
+    --am: #FFF2CC;
+    --am-tx: #7F6000;
+    --vm: #FFE0E0;
+    --verde: #E2EFDA;
+    --verde-tx: #375623;
+    --font: 'IBM Plex Sans', sans-serif;
+    --mono: 'IBM Plex Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body {
+    font-family: var(--font);
+    background: #F0F4F9;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 560px;
+    background: var(--branco);
+    border-radius: 16px;
+    box-shadow: 0 4px 32px rgba(31,56,100,0.12);
+    overflow: hidden;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--az);
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .header-icon {
+    width: 40px; height: 40px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .header-text h1 { font-size: 15px; font-weight: 600; color: white; }
+  .header-text p { font-size: 11px; color: rgba(255,255,255,0.6); margin-top: 2px; }
+  .status-dot {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; color: rgba(255,255,255,0.7);
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #ccc;
+    transition: background 0.3s;
+  }
+  .dot.connected { background: #70AD47; box-shadow: 0 0 6px #70AD47; }
+
+  /* AUTH */
+  .auth-box {
+    padding: 2rem 1.5rem;
+    text-align: center;
+  }
+  .auth-box h2 { font-size: 15px; color: var(--az); margin-bottom: 8px; }
+  .auth-box p { font-size: 12px; color: var(--cinza-tx); margin-bottom: 1.5rem; line-height: 1.6; }
+  .btn-google {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 10px 20px;
+    background: var(--az);
+    color: white;
+    border: none; border-radius: 8px;
+    font-family: var(--font); font-size: 13px; font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn-google:hover { opacity: 0.85; }
+
+  /* CHAT */
+  .chat-area { display: none; flex-direction: column; height: 520px; }
+  .chat-area.visible { display: flex; }
+
+  .messages {
+    flex: 1; overflow-y: auto;
+    padding: 1rem;
+    display: flex; flex-direction: column; gap: 10px;
+    background: #F8FAFD;
+  }
+
+  .msg { display: flex; gap: 8px; align-items: flex-end; }
+  .msg.user { flex-direction: row-reverse; }
+
+  .av {
+    width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 600; flex-shrink: 0;
+  }
+  .av.ag { background: var(--az); color: white; }
+  .av.us { background: var(--az-pal); color: var(--az); border: 1px solid var(--borda); }
+
+  .bbl {
+    max-width: 80%; padding: 9px 13px;
+    border-radius: 12px; font-size: 13px; line-height: 1.55;
+  }
+  .bbl.ag { background: white; color: var(--az); border: 1px solid var(--borda); border-bottom-left-radius: 4px; }
+  .bbl.us { background: var(--az); color: white; border-bottom-right-radius: 4px; }
+
+  .typing-dots { display: flex; gap: 4px; padding: 4px 0; }
+  .typing-dots span {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--borda);
+    animation: bounce 1.2s infinite;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: .2s; }
+  .typing-dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-5px)} }
+
+  .input-row {
+    border-top: 1px solid var(--borda);
+    padding: 10px 12px;
+    display: flex; gap: 8px; align-items: flex-end;
+    background: white;
+  }
+  .input-row textarea {
+    flex: 1; border: none; outline: none;
+    font-family: var(--font); font-size: 13px;
+    color: var(--az); resize: none;
+    min-height: 36px; max-height: 100px;
+    line-height: 1.5; padding: 6px 0;
+    background: transparent;
+  }
+  .input-row textarea::placeholder { color: #aaa; }
+  .send-btn {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--az); border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: opacity .15s; color: white; font-size: 16px;
+  }
+  .send-btn:hover { opacity: .85; }
+  .send-btn:disabled { opacity: .3; cursor: not-allowed; }
+
+  /* CARD */
+  .card {
+    margin: 0 1rem 1rem;
+    border: 1px solid var(--borda);
+    border-radius: 12px;
+    overflow: hidden;
+    background: white;
+  }
+  .card-header {
+    padding: 10px 14px;
+    background: var(--az);
+    font-size: 10px; font-weight: 600;
+    color: white; text-transform: uppercase; letter-spacing: .06em;
+  }
+  .card-body { padding: 12px 14px; }
+  .field {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 5px 0; border-bottom: 1px solid var(--az-pal);
+    font-size: 12px; gap: 8px;
+  }
+  .field:last-child { border-bottom: none; }
+  .fl { color: var(--cinza-tx); flex-shrink: 0; }
+  .fv { color: var(--az); font-weight: 500; text-align: right; max-width: 65%; }
+  .fv.big { font-size: 15px; font-weight: 600; }
+
+  .badge {
+    display: inline-block; padding: 2px 8px;
+    border-radius: 99px; font-size: 11px; font-weight: 500;
+  }
+  .badge-ab { background: var(--az-pal); color: var(--az); }
+  .badge-co { background: var(--am); color: var(--am-tx); }
+  .badge-pg { background: var(--verde); color: var(--verde-tx); }
+  .badge-gr { background: #E8F5E9; color: #2E7D32; }
+
+  .card-actions {
+    padding: 10px 14px;
+    border-top: 1px solid var(--az-pal);
+    display: flex; gap: 8px; flex-wrap: wrap;
+    background: #FAFBFD;
+  }
+  .btn {
+    padding: 7px 14px; border-radius: 7px;
+    font-family: var(--font); font-size: 12px; font-weight: 500;
+    cursor: pointer; border: none; transition: opacity .15s;
+  }
+  .btn-prim { background: var(--az); color: white; }
+  .btn-sec { background: var(--az-pal); color: var(--az); border: 1px solid var(--borda); }
+  .btn:hover { opacity: .85; }
+
+  .hint { font-size: 11px; color: var(--cinza-tx); padding: 8px 14px; font-style: italic; }
+  .success-msg { font-size: 12px; color: var(--verde-tx); padding: 8px 14px; background: var(--verde); border-radius: 0 0 8px 8px; }
+
+  /* Scrollbar */
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-track { background: transparent; }
+  .messages::-webkit-scrollbar-thumb { background: var(--borda); border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <div class="header-icon">🏢</div>
+    <div class="header-text">
+      <h1>S.M. — Agente de Chamados</h1>
+      <p>Gestão integrada com Google Sheets</p>
+    </div>
+    <div class="status-dot">
+      <div class="dot" id="statusDot"></div>
+      <span id="statusTxt">Desconectado</span>
+    </div>
+  </div>
+
+
+  <!-- SETUP -->
+  <div class="auth-box" id="setupBox" style="display:none">
+    <h2>Configuração inicial</h2>
+    <p>Insira suas credenciais OAuth do Google Cloud para conectar o agente à sua planilha.</p>
+    <div style="text-align:left;margin-bottom:1rem">
+      <label style="font-size:12px;color:#666;display:block;margin-bottom:4px">Client ID</label>
+      <input id="inputClientId" type="text" placeholder="514077...apps.googleusercontent.com"
+        style="width:100%;padding:8px 10px;border:1px solid #B8CCE4;border-radius:6px;font-size:12px;font-family:monospace;outline:none;color:#1F3864">
+    </div>
+    <div style="text-align:left;margin-bottom:1.5rem">
+      <label style="font-size:12px;color:#666;display:block;margin-bottom:4px">Client Secret</label>
+      <input id="inputClientSecret" type="password" placeholder="GOCSPX-..."
+        style="width:100%;padding:8px 10px;border:1px solid #B8CCE4;border-radius:6px;font-size:12px;font-family:monospace;outline:none;color:#1F3864">
+    </div>
+    <button class="btn-google" onclick="salvarCredenciais()">Salvar e continuar</button>
+  </div>
+
+  <!-- AUTH -->
+  <div class="auth-box" id="authBox">
+    <h2>Conectar ao Google Sheets</h2>
+    <p>Autorize o acesso para que o agente possa registrar chamados automaticamente na sua planilha.</p>
+    <button class="btn-google" onclick="iniciarOAuth()">
+      <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.31-8.16 2.31-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+      Entrar com Google
+    </button>
+  </div>
+
+  <!-- CHAT -->
+  <div class="chat-area" id="chatArea">
+    <div class="messages" id="msgs"></div>
+    <div id="cardArea"></div>
+    <div class="input-row">
+      <textarea id="inp" placeholder="Me conta o chamado..." rows="1"></textarea>
+      <button class="send-btn" id="sbtn" onclick="enviar()">↑</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ────────────────────────────────────────────────────────────────────
+const CLIENT_ID = localStorage.getItem("sm_client_id") || "";
+const CLIENT_SECRET = localStorage.getItem("sm_client_secret") || "";
+const SHEET_ID = "1Q0EGxWaFaFCijOHuWKioGdRSQ9hb_8e3FPF6FtTBsmo";
+const SCOPES = "https://www.googleapis.com/auth/spreadsheets";
+const REDIRECT_URI = window.location.href.split('?')[0];
+
+// ── BASE CLIENTES (resumida — contratos + grupos especiais) ───────────────────
+const CONTRATOS = new Set(["Cond. Edif. Advanced Klabin","Cond. Edif. Araruama","Cond. Edif. Barão de Lucena",
+  "Cond. Edif. Belvedere","Cond. Edif. Caravelle","Cond. Edif. Das Artes","Cond. Edif. Diogo",
+  "Cond. Edif. Estoril","Cond. Edif. Fatto Novo Avelino","Cond. Edif. Guilhermina",
+  "Cond. Edif. Homme Lift","Cond. Edif. Imperatriz","Cond. Edif. Mariana",
+  "Cond. Edif. Marques de São Vicente","Cond. Edif. Mont Blanc 2","Cond. Edif. Natania",
+  "Cond. Edif. Natividade","Cond. Edif. Paradisio","Cond. Edif. Parque Strauss",
+  "Cond. Edif. Paulistana","Cond. Edif. Perola","Cond. Edif. Petit Palais",
+  "Cond. Edif. Piqueroby","Cond. Edif. Polares","Cond. Edif. Porto Fino",
+  "Cond. Edif. Queen Mary","Cond. Edif. Reserva Marajoara","Cond. Edif. San Michel",
+  "Cond. Edif. São Pedro","Cond. Edif. Stanford","Cond. Edif. Taymara",
+  "Cond. Edif. Terras Altas do Morumbi","Cond. Edif. Treviglia","Cond. Edif. Vera",
+  "Cond. Edif. Villa Palladio"]);
+
+const GRUPO_REAL = new Set(["Cond. Edif. Maison de Oiseaux"]);
+
+const DB = [{"n":"Cond. Edif. Advanced Klabin","e":"Rua João Alves dos Santos 181 - Vila Mariana"},{"n":"Cond. Edif. Araruama","e":"Rua Bartira 1198 - Perdizes"},{"n":"Cond. Edif. Barão de Lucena","e":"Rua Conselheiro Fernandes Torres 110 - Pacaembu"},{"n":"Cond. Edif. Belvedere","e":"Rua Professor Alfonso Bolvero 918 - Pompéia"},{"n":"Cond. Edif. Caravelle","e":"Rua Senador Cesar Lacerda Vergueiro 531 - Sumarezinho"},{"n":"Cond. Edif. Das Artes","e":"Rua Padre Carvalho 295 - Pinheiros"},{"n":"Cond. Edif. Diogo","e":"Rua Dr. Diogo de Faria 912 - Vila Clementino"},{"n":"Cond. Edif. Dijon","e":"Al. Sarutaia 250 - Jardim Paulista"},{"n":"Cond. Edif. Dona Virginia","e":"Av. Angelica 868 - Higienópolis"},{"n":"Cond. Edif. Estoril","e":"Rua Emilio Rodrigues 185 - Vila Paiva"},{"n":"Cond. Edif. Esparta","e":"Rua Frei Caneca 235 - Bela Vista"},{"n":"Cond. Edif. Fatto Novo Avelino","e":"Av Vila Ema 1595 - Vila Ema"},{"n":"Cond. Edif. Guilhermina","e":"Rua Martinico Prado 305 - Vila Buarque"},{"n":"Cond. Edif. Homme Lift","e":"Rua Madre Cabrini 161 - Vila Mariana"},{"n":"Cond. Edif. Imperatriz","e":"Rua Doutor Mário Vicente 746 - Vila Dom Pedro"},{"n":"Cond. Edif. Maison de Oiseaux","e":"R. Profa. Carolina Ribeiro, 223 - Jardim Vila Mariana"},{"n":"Cond. Edif. Mariana","e":"Rua Ática 634 - Jardim Aeroporto"},{"n":"Cond. Edif. Marques de São Vicente","e":"Rua Doutor Luis Augusto de Queiros Aranha 576 - Vila Madalena"},{"n":"Cond. Edif. Mont Blanc 2","e":"Rua Padre Mario Fontana 27 - Parque da Mooca"},{"n":"Cond. Edif. Natania","e":"Rua Dr. Renato Paes de Barros 502 - Itaim Bibi"},{"n":"Cond. Edif. Natividade","e":"Av Paes de Barrros 1182 - Mooca"},{"n":"Cond. Edif. Paradisio","e":"Rua Ipero 63 - Jardim das Bandeiras"},{"n":"Cond. Edif. Parque Strauss","e":"Rua Doná Vitu Giorgi 119 - Jardim Leonor"},{"n":"Cond. Edif. Paulistana","e":"Rua Paulistania 432 - Sumarezinho"},{"n":"Cond. Edif. Perola","e":"Rua João Moura 444 - Pinheiros"},{"n":"Cond. Edif. Petit Palais","e":"Rua Divino Salvador 731 - Planalto Paulista"},{"n":"Cond. Edif. Piqueroby","e":"Rua Baronesa de Itu 311 - Santa Cecilia"},{"n":"Cond. Edif. Plaza Pacaembu","e":"Rua Dr. Veiga Filho 596 - Santa Cecilia"},{"n":"Cond. Edif. Polares","e":"Rua Tomas Carvalhal 760 - Paraíso"},{"n":"Cond. Edif. Porto Fino","e":"Rua Tucumã 217 - Jardim Europa"},{"n":"Cond. Edif. Queen Mary","e":"Rua Visconde de Ouro Preto 51 - Consolação"},{"n":"Cond. Edif. Reserva Marajoara","e":"Rua Socrates 161 - Jardim Marajoara"},{"n":"Cond. Edif. Rio Sado","e":"Av. Iraí 885 - Moema"},{"n":"Cond. Edif. San Michel","e":"Al. Jaú 204 - Jardim Paulista"},{"n":"Cond. Edif. São Pedro","e":"Rua Paula Ney 357 - Vila Mariana"},{"n":"Cond. Edif. Stanford","e":"Rua Eça de Queiroz 415 - Vila Mariana"},{"n":"Cond. Edif. Taymara","e":"Rua Traituba 190 - Vila da Saúde"},{"n":"Cond. Edif. Terras Altas do Morumbi","e":"Rua Doutor José Carlos de Toledo Piza 149 - Vila Andrade"},{"n":"Cond. Edif. Treviglia","e":"Rua Domingos Fernandes 700 - Vila Nova Conceição"},{"n":"Cond. Edif. Vera","e":"Av. Doutor Luis Rocha Miranda 66 - Jabaquara"},{"n":"Cond. Edif. Villa Palladio","e":"Rua José Jannarelli 701 - Vila Progredior"},{"n":"Cond. Edif. Amarilis Park","e":"Av Nossa Senhora do Sabará 4567 - Vila Sofia"}];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let accessToken = null;
+let state = { step: null, chamado: {}, nextNum: 726 };
+
+// ── OAuth ─────────────────────────────────────────────────────────────────────
+function salvarCredenciais() {
+  const cid = document.getElementById("inputClientId").value.trim();
+  const cs  = document.getElementById("inputClientSecret").value.trim();
+  if (!cid || !cs) { alert("Preencha os dois campos."); return; }
+  localStorage.setItem("sm_client_id", cid);
+  localStorage.setItem("sm_client_secret", cs);
+  location.reload();
+}
+
+function iniciarOAuth() {
+  const params = new URLSearchParams({
+    client_id: localStorage.getItem('sm_client_id'),
+    redirect_uri: REDIRECT_URI,
+    response_type: "code",
+    scope: SCOPES,
+    access_type: "offline",
+    prompt: "consent"
+  });
+  window.location.href = "https://accounts.google.com/o/oauth2/v2/auth?" + params;
+}
+
+async function trocarCodigo(code) {
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: {"Content-Type":"application/x-www-form-urlencoded"},
+    body: new URLSearchParams({
+      code, client_id: CLIENT_ID, client_secret: CLIENT_SECRET,
+      redirect_uri: REDIRECT_URI, grant_type: "authorization_code"
+    })
+  });
+  const d = await res.json();
+  if (d.access_token) {
+    accessToken = d.access_token;
+    localStorage.setItem("sm_token", d.access_token);
+    if (d.refresh_token) localStorage.setItem("sm_refresh", d.refresh_token);
+    return true;
+  }
+  return false;
+}
+
+async function refreshToken() {
+  const rt = localStorage.getItem("sm_refresh");
+  if (!rt) return false;
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: {"Content-Type":"application/x-www-form-urlencoded"},
+    body: new URLSearchParams({
+      refresh_token: rt, client_id: CLIENT_ID,
+      client_secret: CLIENT_SECRET, grant_type: "refresh_token"
+    })
+  });
+  const d = await res.json();
+  if (d.access_token) { accessToken = d.access_token; localStorage.setItem("sm_token", d.access_token); return true; }
+  return false;
+}
+
+function conectado() {
+  document.getElementById("authBox").style.display = "none";
+  document.getElementById("chatArea").classList.add("visible");
+  document.getElementById("statusDot").classList.add("connected");
+  document.getElementById("statusTxt").textContent = "Conectado";
+  addMsg("Conectado! Me conta o chamado — pode ser do jeito que chegou no WhatsApp.", "ag");
+}
+
+// ── SHEETS API ────────────────────────────────────────────────────────────────
+async function getUltimaLinha() {
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/Chamados!A:A`,
+    { headers: { Authorization: "Bearer " + accessToken } }
+  );
+  const d = await res.json();
+  return (d.values || []).length + 1;
+}
+
+async function appendLinha(valores) {
+  const linha = await getUltimaLinha();
+  await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/Chamados!A${linha}:Z${linha}?valueInputOption=USER_ENTERED`,
+    {
+      method: "PUT",
+      headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ values: [valores] })
+    }
+  );
+  return linha;
+}
+
+async function atualizarLinha(rowNum, valores) {
+  await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/Chamados!A${rowNum}:Z${rowNum}?valueInputOption=USER_ENTERED`,
+    {
+      method: "PUT",
+      headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ values: [valores] })
+    }
+  );
+}
+
+async function buscarLinhaChamado(num) {
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/Chamados!A:A`,
+    { headers: { Authorization: "Bearer " + accessToken } }
+  );
+  const d = await res.json();
+  const rows = d.values || [];
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]) === String(num)) return i + 1;
+  }
+  return null;
+}
+
+// ── CLAUDE API ────────────────────────────────────────────────────────────────
+async function callClaude(msg, sys) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-20250514", max_tokens: 1000,
+      system: sys, messages: [{ role: "user", content: msg }]
+    })
+  });
+  const d = await res.json();
+  return d.content.map(x => x.text || "").join("");
+}
+
+const SYS_NOVO = `Agente da S.M., manutenção de portões SP. Retorne SOMENTE JSON sem texto extra.
+Campos: cliente(string), descricao(string), tipo_chamado("Corretivo"|"Preventivo"|"Demanda Nova"|"Orçamento"), tipo_servico("Corretiva"|"Preventiva"|"Demanda Nova"), data_abertura(DD/MM/YYYY hoje), is_real(boolean se mencionou "real" ou "grupo real").`;
+
+const SYS_CONC = `Agente da S.M. Retorne SOMENTE JSON sem texto extra.
+Campos: numero(int), servico_realizado(string), responsavel(string|null), data_atendimento(DD/MM/YYYY), produto(number), mao_de_obra(number), custo_produto(number), garantia(string), cond_pagamento(string), parcelas(int), primeiro_vencimento(string), nf("Sim"|"Não"), sem_custo(boolean).`;
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function norm(s) { return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
+
+function buscarCliente(texto) {
+  const t = norm(texto);
+  let best = null, top = 0;
+  for (const c of DB) {
+    const n = norm(c.n);
+    let p = 0;
+    if (n === t) p = 100;
+    else if (n.includes(t) || t.includes(n)) p = 80;
+    else { const ws = t.split(/\s+/).filter(w=>w.length>2); for(const w of ws) if(n.includes(w)) p+=15; }
+    if (p > top) { top = p; best = c; }
+  }
+  return top >= 15 ? best : null;
+}
+
+function tipoCliente(nome, isReal) {
+  if (isReal || GRUPO_REAL.has(nome)) return "Grupo Real";
+  if (CONTRATOS.has(nome)) return "Contrato";
+  return "Pontual";
+}
+
+function hoje() { return new Date().toLocaleDateString("pt-BR"); }
+
+// ── UI ────────────────────────────────────────────────────────────────────────
+const msgsEl = document.getElementById("msgs");
+const inpEl  = document.getElementById("inp");
+const sbtnEl = document.getElementById("sbtn");
+const cardEl = document.getElementById("cardArea");
+let loading  = false;
+
+inpEl.addEventListener("input", () => { inpEl.style.height="auto"; inpEl.style.height=Math.min(inpEl.scrollHeight,100)+"px"; });
+inpEl.addEventListener("keydown", e => { if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();enviar();} });
+
+function addMsg(txt, who) {
+  const d = document.createElement("div");
+  d.className = `msg ${who}`;
+  d.innerHTML = `<div class="av ${who}">${who==="ag"?"SM":"Eu"}</div><div class="bbl ${who}">${txt}</div>`;
+  msgsEl.appendChild(d); msgsEl.scrollTop = msgsEl.scrollHeight;
+}
+
+function showTyping() {
+  const d = document.createElement("div"); d.className="msg ag"; d.id="tp";
+  d.innerHTML = `<div class="av ag">SM</div><div class="bbl ag"><div class="typing-dots"><span></span><span></span><span></span></div></div>`;
+  msgsEl.appendChild(d); msgsEl.scrollTop = msgsEl.scrollHeight;
+}
+function rmTyping() { const t=document.getElementById("tp"); if(t) t.remove(); }
+
+function setCard(html) { cardEl.innerHTML = html; }
+function clearCard() { cardEl.innerHTML = ""; }
+
+// ── FLUXO ─────────────────────────────────────────────────────────────────────
+async function enviar() {
+  const txt = inpEl.value.trim();
+  if (!txt || loading) return;
+  addMsg(txt, "us"); inpEl.value=""; inpEl.style.height="auto";
+  loading=true; sbtnEl.disabled=true; showTyping();
+
+  try {
+    if (!state.step)            await handleNovo(txt);
+    else if (state.step==="conc") await handleConc(txt);
+    else if (state.step==="resp") {
+      state.chamado.responsavel = txt;
+      if (state.chamado.parcelas>1 && !state.chamado.primeiro_vencimento) {
+        state.step="venc";
+        const tot=(state.chamado.produto||0)+(state.chamado.mao_de_obra||0);
+        rmTyping(); addMsg(`${state.chamado.parcelas}x de R$ ${(tot/state.chamado.parcelas).toFixed(2).replace(".",",")}. Qual o 1º vencimento? (ex: 10/06)`,"ag");
+      } else { rmTyping(); await showConc(state.chamado); state.step=null; }
+    }
+    else if (state.step==="venc") {
+      let v=txt; if(!v.includes("2026")) v=v.includes("/")?v+"/2026":v+"/2026";
+      state.chamado.primeiro_vencimento=v; rmTyping();
+      await showConc(state.chamado); state.step=null;
+    }
+  } catch(e) { rmTyping(); addMsg("Ops, problema. Tenta de novo?","ag"); console.error(e); }
+
+  loading=false; sbtnEl.disabled=false;
+}
+
+async function handleNovo(txt) {
+  const json = await callClaude(`CHAMADO: ${txt}\nHoje: ${hoje()}`, SYS_NOVO);
+  rmTyping();
+  let d; try { d=JSON.parse(json.replace(/```json|```/g,"").trim()); } catch { addMsg("Não entendi. Pode descrever de novo?","ag"); return; }
+
+  const match = buscarCliente(d.cliente||txt);
+  const num = state.nextNum++;
+  const tc = tipoCliente(match?match.n:d.cliente, d.is_real);
+
+  const ch = {
+    numero:num, status:"Chamado Aberto",
+    tipo_chamado:d.tipo_chamado, cliente:match?match.n:d.cliente,
+    endereco:match?match.e:"", tipo_cliente:tc,
+    tipo_servico:d.tipo_servico, descricao:d.descricao,
+    data_abertura:d.data_abertura, responsavel:"",
+    serv_real:"", data_atend:"", garantia:"", cond_pag:"",
+    produto:0, mao_de_obra:0, custo_produto:0, total:0,
+    parcelas:1, venc_1:"", nf:"", boleto:"", status_cob:"", obs:"",
+    _rowNum: null
+  };
+  state.chamado = ch;
+
+  const tcBadge = tc==="Grupo Real"?`<span class="badge badge-gr">Grupo Real</span>`:
+                  tc==="Contrato"?`<span class="badge badge-pg">Contrato</span>`:
+                  `<span class="badge badge-ab">Pontual</span>`;
+  const endInfo = match ? `<div style="font-size:11px;color:#2E75B6;padding:4px 0;font-style:italic">✓ Endereço encontrado na base</div>` : 
+                          `<div style="font-size:11px;color:#e07b00;padding:4px 0;font-style:italic">⚠ Cliente não encontrado na base</div>`;
+
+  addMsg(`Chamado <strong>#${num}</strong> — <strong>${ch.cliente}</strong> registrado.`,"ag");
+  setCard(`<div class="card">
+    <div class="card-header">Chamado registrado</div>
+    <div class="card-body">
+      ${endInfo}
+      <div class="field"><span class="fl">Nº</span><span class="fv">#${num}</span></div>
+      <div class="field"><span class="fl">Status</span><span class="fv"><span class="badge badge-ab">Chamado Aberto</span></span></div>
+      <div class="field"><span class="fl">Cliente</span><span class="fv">${ch.cliente}</span></div>
+      <div class="field"><span class="fl">Endereço</span><span class="fv">${ch.endereco||"—"}</span></div>
+      <div class="field"><span class="fl">Tipo</span><span class="fv">${tcBadge}</span></div>
+      <div class="field"><span class="fl">Descrição</span><span class="fv">${ch.descricao}</span></div>
+      <div class="field"><span class="fl">Data</span><span class="fv">${ch.data_abertura}</span></div>
+    </div>
+    <div class="card-actions">
+      <button class="btn btn-prim" onclick="confirmarNovo()">✓ Confirmar e salvar na planilha</button>
+      <button class="btn btn-sec" onclick="descartar()">Descartar</button>
+    </div>
+  </div>`);
+
+  state.step = "conc";
+}
+
+async function confirmarNovo() {
+  const ch = state.chamado;
+  setCard(`<div class="card"><div class="card-body" style="color:#666;font-size:13px">Salvando na planilha...</div></div>`);
+  try {
+    const valores = [ch.numero,"Chamado Aberto",ch.tipo_chamado,ch.cliente,ch.endereco,
+      ch.tipo_cliente,ch.tipo_servico,ch.descricao,ch.data_abertura,"","","","","","","","","","","","","","","","",""];
+    const rowNum = await appendLinha(valores);
+    state.chamado._rowNum = rowNum;
+    setCard(`<div class="card">
+      <div class="success-msg">✓ Chamado #${ch.numero} salvo na linha ${rowNum} da planilha!</div>
+      <div class="hint">Quando finalizar, me fale: "Finalizei o chamado #${ch.numero}"</div>
+    </div>`);
+    addMsg(`#${ch.numero} salvo direto na planilha! Me avisa quando finalizar o atendimento.`,"ag");
+  } catch(e) { setCard(`<div class="card"><div class="hint" style="color:red">Erro ao salvar. Verifique a conexão.</div></div>`); }
+}
+
+async function handleConc(txt) {
+  const json = await callClaude(`CONCLUSÃO: ${txt}\nHoje: ${hoje()}`, SYS_CONC);
+  rmTyping();
+  let d; try { d=JSON.parse(json.replace(/```json|```/g,"").trim()); } catch { addMsg("Não entendi. Pode detalhar?","ag"); return; }
+  state.chamado = { ...state.chamado, ...d };
+
+  if (!d.responsavel) { state.step="resp"; addMsg("Quem atendeu — Matheus ou Fernando?","ag"); return; }
+  if (d.parcelas>1 && !d.primeiro_vencimento) {
+    const tot=(d.produto||0)+(d.mao_de_obra||0);
+    state.step="venc";
+    addMsg(`${d.parcelas}x de R$ ${(tot/d.parcelas).toFixed(2).replace(".",",")}. Qual o 1º vencimento?`,"ag");
+    return;
+  }
+  await showConc(state.chamado); state.step=null;
+}
+
+async function showConc(d) {
+  const total=(parseFloat(d.produto)||0)+(parseFloat(d.mao_de_obra)||0);
+  const parc=parseInt(d.parcelas)||1; const vp=total/parc;
+  let vens=[];
+  if (d.primeiro_vencimento) {
+    const pt=d.primeiro_vencimento.split("/");
+    let di=parseInt(pt[0]),me=parseInt(pt[1]),an=parseInt(pt[2])||2026;
+    for(let i=0;i<parc;i++){let m=me+i,a=an;while(m>12){m-=12;a++;}vens.push(`${String(di).padStart(2,"0")}/${String(m).padStart(2,"0")}/${a}`);}
+  }
+  const margem = total>0 ? ((total-(parseFloat(d.custo_produto)||0))/total*100).toFixed(1)+"%" : "—";
+  const semCusto = d.sem_custo || total===0;
+
+  addMsg(`Chamado #${d.numero||state.chamado.numero} ${semCusto?"registrado sem cobrança":"concluído — aguarda validação"}.`,"ag");
+  setCard(`<div class="card">
+    <div class="card-header">Concluído${semCusto?" · Sem cobrança":""} — aguarda validação</div>
+    <div class="card-body">
+      <div class="field"><span class="fl">Responsável</span><span class="fv">${d.responsavel}</span></div>
+      <div class="field"><span class="fl">Data atendimento</span><span class="fv">${d.data_atendimento}</span></div>
+      ${!semCusto?`
+      <div class="field"><span class="fl">Produto</span><span class="fv">R$ ${(parseFloat(d.produto)||0).toFixed(2).replace(".",",")}</span></div>
+      <div class="field"><span class="fl">Mão de obra</span><span class="fv">R$ ${(parseFloat(d.mao_de_obra)||0).toFixed(2).replace(".",",")}</span></div>
+      ${d.custo_produto?`<div class="field"><span class="fl">Custo produto</span><span class="fv">R$ ${parseFloat(d.custo_produto).toFixed(2).replace(".",",")}</span></div>`:""}
+      <div class="field"><span class="fl">Total</span><span class="fv big">R$ ${total.toFixed(2).replace(".",",")}</span></div>
+      <div class="field"><span class="fl">Margem</span><span class="fv">${margem}</span></div>
+      <div class="field"><span class="fl">Parcelas</span><span class="fv">${parc}x de R$ ${vp.toFixed(2).replace(".",",")}</span></div>
+      ${vens.length?`<div class="field"><span class="fl">Vencimentos</span><span class="fv">${vens.join(" · ")}</span></div>`:""}
+      <div class="field"><span class="fl">Garantia</span><span class="fv">${d.garantia}</span></div>
+      <div class="field"><span class="fl">NF</span><span class="fv">${d.nf}</span></div>
+      `:"<div style='font-size:12px;color:#666;padding:4px 0'>Chamado sem custo — apenas registro histórico</div>"}
+    </div>
+    <div class="card-actions">
+      <button class="btn btn-prim" onclick="validarConc(${total},${parc},${vp},'${vens.join("|")}',${semCusto})">
+        ${semCusto?"✓ Registrar sem cobrança":"✓ Validar e atualizar planilha"}
+      </button>
+      <button class="btn btn-sec" onclick="descartar()">Corrigir</button>
+    </div>
+  </div>`);
+}
+
+async function validarConc(total, parc, vp, vensStr, semCusto) {
+  const d = state.chamado;
+  const vens = vensStr ? vensStr.split("|").filter(Boolean) : [];
+  const num = d.numero||state.chamado.numero;
+  setCard(`<div class="card"><div class="card-body" style="color:#666;font-size:13px">Atualizando planilha...</div></div>`);
+
+  try {
+    // Buscar linha na planilha
+    let rowNum = state.chamado._rowNum || await buscarLinhaChamado(num);
+    const status = semCusto ? "Chamado Concluído" : "Chamado Concluído";
+    const valores = [num, status, d.tipo_chamado||"Corretivo",
+      d.cliente, d.endereco||"", d.tipo_cliente||"Pontual",
+      d.tipo_servico||"Corretiva", d.descricao, d.data_abertura,
+      d.responsavel, d.data_atendimento, d.data_atendimento,
+      d.serv_real||d.descricao, d.garantia, d.cond_pag,
+      (parseFloat(d.produto)||0)||"", (parseFloat(d.mao_de_obra)||0)||"",
+      total||"", parc>1?parc:"", vp>0?vp.toFixed(2):"",
+      vens[0]||"", d.nf||"", "", semCusto?"Não":"",
+      semCusto?"":"Aguardando", d.obs||""];
+
+    if (rowNum) {
+      await atualizarLinha(rowNum, valores);
+    } else {
+      rowNum = await appendLinha(valores);
+    }
+
+    setCard(`<div class="card">
+      <div class="success-msg">✓ Chamado #${num} atualizado na planilha${semCusto?" (sem cobrança)":""}!</div>
+      ${!semCusto?`<div class="hint">Quando confirmar pagamento, me avise para marcar como "Chamado em Pagamento".</div>`:""}
+    </div>`);
+    addMsg(`#${num} atualizado direto na planilha!`,"ag");
+    state.step=null; state.chamado={};
+  } catch(e) { setCard(`<div class="card"><div class="hint" style="color:red">Erro ao atualizar. Verifique a conexão.</div></div>`); console.error(e); }
+}
+
+function descartar() { state.step=null; state.chamado={}; clearCard(); addMsg("Descartado. Me manda o próximo.","ag"); }
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+(async function init() {
+  // Verificar se credenciais estão salvas
+  if (!localStorage.getItem("sm_client_id")) {
+    document.getElementById("setupBox").style.display = "block";
+    document.getElementById("authBox").style.display = "none";
+    return;
+  }
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get("code");
+
+  if (code) {
+    // Veio do redirect OAuth
+    window.history.replaceState({}, "", window.location.pathname);
+    const ok = await trocarCodigo(code);
+    if (ok) { conectado(); return; }
+  }
+
+  // Tentar token salvo
+  const saved = localStorage.getItem("sm_token");
+  if (saved) {
+    accessToken = saved;
+    // Testar token
+    const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}?fields=spreadsheetId`,
+      { headers: { Authorization: "Bearer " + saved } });
+    if (res.ok) { conectado(); return; }
+    // Token expirado — tentar refresh
+    const ok = await refreshToken();
+    if (ok) { conectado(); return; }
+  }
+
+  // Mostrar tela de login
+  document.getElementById("authBox").style.display = "block";
+})();
+</script>
+</body>
+</html>
